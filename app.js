@@ -1,5 +1,5 @@
 import * as G from './game.js';
-const $ = i => document.getElementById(i), KEY = 'pietrogochi1', MODEL_BYTES = 7064999;
+const $ = i => document.getElementById(i), KEY = 'pietrogochi1', MODEL_BYTES = 5298740;
 const P = (d, o = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICONS = [
   ['cibo', 'Cibo', P('<path d="M3 12h18l-2 7H5z"/><path d="M7 9a5 4 0 0 1 10 0"/>')], ['luce', 'Luce', P('<path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0l-.5 3h-6z"/>')],
@@ -77,7 +77,7 @@ function B() { if (S.stage === 'dead') return restart(); if (menu?.k === 'list')
 function C() { snd.tap(); if (menu?.round != null) return guess(false); if (menu) return closeMenu(); sel = -1; draw(); }
 const down = new Set(); function press(k) { down.add(k); if (down.has('A') && down.has('C')) { down.clear(); return toggleSound(); } setTimeout(() => { if (down.delete(k)) ({ A, B, C })[k](); }, k === 'B' ? 0 : 70); }
 for (const k of 'ABC') $('b' + k).addEventListener('click', () => press(k));
-addEventListener('keydown', e => { if (view !== 'gioca' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(e.target.tagName) || $('dlg').open) return; const k = e.key.toUpperCase(); if ('ABC'.includes(k) && k.length === 1) press(k); });
+addEventListener('keydown', e => { if (view !== 'gioca' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || /SELECT|INPUT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; const k = e.key.toUpperCase(); if ('ABC'.includes(k) && k.length === 1) press(k); });
 document.querySelectorAll('.ic').forEach(d => d.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (sel === +b.dataset.i && menu) { snd.tap(); closeMenu(); sel = -1; draw(); } else choose(+b.dataset.i); } }));
 M.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { menu.cur = +b.dataset.m; B(); } else if (menu?.k === 'stat') A(); else if (menu?.k === 'clock') closeMenu(); });
 let petAt = 0; $('view').addEventListener('click', e => {
@@ -107,6 +107,7 @@ function event(ev) {
 }
 setInterval(() => { const n = performance.now(), dt = n - last; last = n; if (document.hidden || S.paused || S.stage === 'dead') { if (S.paused) S.real = Date.now(); return; } if (dt > 5000) return resume(); acc += dt * S.speed; let k = 0, ch = false; while (acc >= 60000 && k++ < 90) { acc -= 60000; const e = G.minute(S); ch = true; if (e) event(e); if (S.stage === 'dead') break; } if (S.stage === 'egg' && S.stageMin >= 5) event(G.minute(S)); if (ch) { sync(); draw(); if (menu?.k === 'stat' || menu?.k === 'clock') paint(); save(); } }, 250);
 function resume() { last = performance.now(); acc = 0; const f = S.form, d = S.stage; const m = G.catchUp(S, Date.now()); if (m > 20 && G.alive(S)) say(S.form !== f ? 'È cresciuto mentre eri via!' : 'Bentornato!'); if (d !== S.stage && S.stage === 'dead') snd.sad(); store.set(S); sync(true); draw(); }
+addEventListener('pagehide', () => save());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); push(); } else { resume(); pull(); } });
 // ---------- sezioni ----------
 const VIEWS = ['gioca', 'studio', 'album', 'regole'];
@@ -117,7 +118,7 @@ $('frm').innerHTML = Object.entries(G.FORMS).slice(1).map(([k, f]) => `<option v
 const BN = { testa: 'Testa', collo: 'Collo', mandibola: 'Bocca', orecchioS: 'Orecchio sinistro', orecchioD: 'Orecchio destro', petto: 'Petto', schiena: 'Schiena', bacino: 'Bacino', coda: 'Coda', spallaS: 'Zampa davanti sinistra', gomitoS: 'Gomito sinistro', spallaD: 'Zampa davanti destra', gomitoD: 'Gomito destro', ancaS: 'Zampa dietro sinistra', ginocchioS: 'Ginocchio sinistro', ancaD: 'Zampa dietro destra', ginocchioD: 'Ginocchio destro', occhioS: 'Occhio sinistro', occhioD: 'Occhio destro' };
 $('bn').innerHTML = Object.entries(BN).map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); const RS = ['rx', 'ry', 'rz']; $('bn').onchange = () => { const o = T?.offsets[$('bn').value] || [0, 0, 0]; RS.forEach((r, i) => $(r).value = o[i]); }; RS.forEach(r => $(r).oninput = () => T && (T.offsets[$('bn').value] = RS.map(q => +$(q).value))); $('zero').onclick = () => { if (T) T.offsets = {}; RS.forEach(r => $(r).value = 0); };
 $('skb').onclick = () => { const on = !T.skel; T.skeleton(on); $('skb').textContent = on ? 'Nascondi scheletro' : 'Mostra scheletro'; }; $('spin').onclick = () => { T.orbit.autoRotate = !T.orbit.autoRotate; $('spin').textContent = T.orbit.autoRotate ? 'Ferma' : 'Fai girare'; };
-(async () => { try { const d = await window.claude?.use?.('downloads'); if (!d) return; $('dl').hidden = false; $('dl').onclick = async () => { try { await d.save({ filename: 'pietro.glb', data: new Blob([T.glb], { type: 'model/gltf-binary' }) }); } catch { } }; } catch { } })();
+(async () => { try { const d = await window.claude?.use?.('downloads'); $('dl').hidden = false; if (!d) { $('dl').onclick = () => { if (!T) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([T.glb], { type: 'model/gltf-binary' })); a.download = 'pietro.glb'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }; return; } $('dl').onclick = async () => { try { await d.save({ filename: 'pietro.glb', data: new Blob([T.glb], { type: 'model/gltf-binary' }) }); } catch { } }; } catch { } })();
 // ---------- album: ritratti dal modello vero ----------
 const shots = {}; function album() {
   const F = Object.entries(G.FORMS).slice(1), have = F.filter(([k]) => S.seen[k]).length; $('alh').textContent = `Album: ${have} forme su ${F.length}`;
@@ -130,7 +131,7 @@ G.catchUp(S, Date.now()); draw(); go(location.hash.slice(1));
 (async () => {
   try {
     const m = await import('./pietro3d.js'); { const c = m.terrazzo(700, 1100, 9); document.body.style.background = `#6f4745 url(${c.toDataURL('image/jpeg', .8)}) 0 0/520px`; }
-    const t = new m.Stage($('cv')); await t.load('pietro-glb.json', MODEL_BYTES, p => { $('loadt').textContent = `Pietro sta arrivando… ${Math.round(p * 100)}%`; document.querySelector('#load i').style.width = p * 100 + '%'; });
+    const t = new m.Stage($('cv')); await t.load('pietro.glb', MODEL_BYTES, p => { $('loadt').textContent = `Pietro sta arrivando… ${Math.round(p * 100)}%`; document.querySelector('#load i').style.width = p * 100 + '%'; });
     T = t; $('load').remove(); for (const n of T.names) { const b = document.createElement('button'); b.dataset.n = n; b.textContent = nice(n); b.onclick = () => anim(n); $('an').append(b); }
     T.setMode('game'); sync(true); go(view); if (new URLSearchParams(location.search).has('test')) { T.setFur(4); T.lockFur = 1; window.PG = { T, G, get S() { return S; }, set S(v) { S = v; sync(true); draw(); }, event, sync, draw, get menu() { return menu; } }; }
     const loop = () => { requestAnimationFrame(loop); if (!document.hidden && (view === 'gioca' || view === 'studio')) { try { T.frame(); } catch (e) { console.error(e); } } }; loop();

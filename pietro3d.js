@@ -110,8 +110,8 @@ export class Stage {
   }
   async load(url, total, onp) {
     const res = await fetch(url); if (!res.ok) throw Error('modello ' + res.status);
-    let txt; if (res.body?.getReader) { const rd = res.body.getReader(), ch = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; onp(Math.min(1, n / total)); } txt = await new Blob(ch).text(); } else txt = await res.text();
-    const bin = atob(JSON.parse(txt).glb), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++)u[i] = bin.charCodeAt(i); this.glb = u;
+    const ch = []; let n = 0; if (res.body?.getReader) { const rd = res.body.getReader(); for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; onp(Math.min(1, n / total)); } } else ch.push(await res.arrayBuffer());
+    const u = new Uint8Array(await new Blob(ch).arrayBuffer()); this.glb = u;
     const g = await new GLTFLoader().parseAsync(u.buffer, ''); this.model = g.scene; this.clips = Object.fromEntries(g.animations.map(a => [a.name, a])); this.names = g.animations.map(a => a.name);
     this.B = {}; this.shells = []; const sk = [];
     g.scene.traverse(o => { if (o.isBone) this.B[o.name] = o; if (o.isSkinnedMesh) sk.push(o); });
